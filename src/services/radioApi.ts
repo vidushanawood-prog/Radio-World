@@ -67,37 +67,87 @@ const COUNTRY_DEFAULT_CITIES: Record<string, string> = {
 const MAJOR_WORLD_CITIES: Array<{ name: string; country: string; code: string; lat: number; lon: number }> = [
   { name: 'Colombo', country: 'Sri Lanka', code: 'LK', lat: 6.9271, lon: 79.8612 },
   { name: 'Kandy', country: 'Sri Lanka', code: 'LK', lat: 7.2906, lon: 80.6337 },
+  { name: 'Galle', country: 'Sri Lanka', code: 'LK', lat: 6.0535, lon: 80.221 },
+  { name: 'Jaffna', country: 'Sri Lanka', code: 'LK', lat: 9.6615, lon: 80.0255 },
+  { name: 'Negombo', country: 'Sri Lanka', code: 'LK', lat: 7.2008, lon: 79.8737 },
   { name: 'London', country: 'United Kingdom', code: 'GB', lat: 51.5072, lon: -0.1276 },
+  { name: 'Manchester', country: 'United Kingdom', code: 'GB', lat: 53.4808, lon: -2.2426 },
+  { name: 'Birmingham', country: 'United Kingdom', code: 'GB', lat: 52.4862, lon: -1.8904 },
+  { name: 'Edinburgh', country: 'United Kingdom', code: 'GB', lat: 55.9533, lon: -3.1883 },
+  { name: 'Dublin', country: 'Ireland', code: 'IE', lat: 53.3498, lon: -6.2603 },
   { name: 'Paris', country: 'France', code: 'FR', lat: 48.8566, lon: 2.3522 },
+  { name: 'Lyon', country: 'France', code: 'FR', lat: 45.764, lon: 4.8357 },
+  { name: 'Marseille', country: 'France', code: 'FR', lat: 43.2965, lon: 5.3698 },
   { name: 'Berlin', country: 'Germany', code: 'DE', lat: 52.52, lon: 13.405 },
+  { name: 'Munich', country: 'Germany', code: 'DE', lat: 48.1351, lon: 11.582 },
+  { name: 'Hamburg', country: 'Germany', code: 'DE', lat: 53.5511, lon: 9.9937 },
+  { name: 'Frankfurt', country: 'Germany', code: 'DE', lat: 50.1109, lon: 8.6821 },
   { name: 'Amsterdam', country: 'Netherlands', code: 'NL', lat: 52.3676, lon: 4.9041 },
+  { name: 'Rotterdam', country: 'Netherlands', code: 'NL', lat: 51.9244, lon: 4.4777 },
+  { name: 'Brussels', country: 'Belgium', code: 'BE', lat: 50.8503, lon: 4.3517 },
   { name: 'Madrid', country: 'Spain', code: 'ES', lat: 40.4168, lon: -3.7038 },
+  { name: 'Barcelona', country: 'Spain', code: 'ES', lat: 41.3874, lon: 2.1686 },
+  { name: 'Lisbon', country: 'Portugal', code: 'PT', lat: 38.7223, lon: -9.1393 },
   { name: 'Rome', country: 'Italy', code: 'IT', lat: 41.9028, lon: 12.4964 },
+  { name: 'Milan', country: 'Italy', code: 'IT', lat: 45.4642, lon: 9.19 },
+  { name: 'Naples', country: 'Italy', code: 'IT', lat: 40.8518, lon: 14.2681 },
+  { name: 'Athens', country: 'Greece', code: 'GR', lat: 37.9838, lon: 23.7275 },
+  { name: 'Warsaw', country: 'Poland', code: 'PL', lat: 52.2297, lon: 21.0122 },
+  { name: 'Prague', country: 'Czechia', code: 'CZ', lat: 50.0755, lon: 14.4378 },
   { name: 'New York', country: 'United States', code: 'US', lat: 40.7128, lon: -74.006 },
   { name: 'Los Angeles', country: 'United States', code: 'US', lat: 34.0522, lon: -118.2437 },
   { name: 'Chicago', country: 'United States', code: 'US', lat: 41.8781, lon: -87.6298 },
   { name: 'San Francisco', country: 'United States', code: 'US', lat: 37.7749, lon: -122.4194 },
+  { name: 'Miami', country: 'United States', code: 'US', lat: 25.7617, lon: -80.1918 },
+  { name: 'Seattle', country: 'United States', code: 'US', lat: 47.6062, lon: -122.3321 },
+  { name: 'Austin', country: 'United States', code: 'US', lat: 30.2672, lon: -97.7431 },
+  { name: 'Boston', country: 'United States', code: 'US', lat: 42.3601, lon: -71.0589 },
+  { name: 'Atlanta', country: 'United States', code: 'US', lat: 33.749, lon: -84.388 },
   { name: 'Toronto', country: 'Canada', code: 'CA', lat: 43.6532, lon: -79.3832 },
+  { name: 'Montreal', country: 'Canada', code: 'CA', lat: 45.5017, lon: -73.5673 },
+  { name: 'Vancouver', country: 'Canada', code: 'CA', lat: 49.2827, lon: -123.1207 },
   { name: 'Tokyo', country: 'Japan', code: 'JP', lat: 35.6762, lon: 139.6503 },
+  { name: 'Osaka', country: 'Japan', code: 'JP', lat: 34.6937, lon: 135.5023 },
+  { name: 'Sapporo', country: 'Japan', code: 'JP', lat: 43.0618, lon: 141.3545 },
   { name: 'Seoul', country: 'South Korea', code: 'KR', lat: 37.5665, lon: 126.978 },
+  { name: 'Busan', country: 'South Korea', code: 'KR', lat: 35.1796, lon: 129.0756 },
   { name: 'Sydney', country: 'Australia', code: 'AU', lat: -33.8688, lon: 151.2093 },
   { name: 'Melbourne', country: 'Australia', code: 'AU', lat: -37.8136, lon: 144.9631 },
+  { name: 'Brisbane', country: 'Australia', code: 'AU', lat: -27.4705, lon: 153.026 },
+  { name: 'Perth', country: 'Australia', code: 'AU', lat: -31.9505, lon: 115.8605 },
   { name: 'São Paulo', country: 'Brazil', code: 'BR', lat: -23.5505, lon: -46.6333 },
   { name: 'Rio de Janeiro', country: 'Brazil', code: 'BR', lat: -22.9068, lon: -43.1729 },
+  { name: 'Brasília', country: 'Brazil', code: 'BR', lat: -15.7975, lon: -47.8919 },
   { name: 'Buenos Aires', country: 'Argentina', code: 'AR', lat: -34.6037, lon: -58.3816 },
+  { name: 'Santiago', country: 'Chile', code: 'CL', lat: -33.4489, lon: -70.6693 },
+  { name: 'Bogotá', country: 'Colombia', code: 'CO', lat: 4.711, lon: -74.0721 },
+  { name: 'Lima', country: 'Peru', code: 'PE', lat: -12.0464, lon: -77.0428 },
   { name: 'Mumbai', country: 'India', code: 'IN', lat: 19.076, lon: 72.8777 },
   { name: 'New Delhi', country: 'India', code: 'IN', lat: 28.6139, lon: 77.209 },
   { name: 'Bengaluru', country: 'India', code: 'IN', lat: 12.9716, lon: 77.5946 },
+  { name: 'Chennai', country: 'India', code: 'IN', lat: 13.0827, lon: 80.2707 },
+  { name: 'Kolkata', country: 'India', code: 'IN', lat: 22.5726, lon: 88.3639 },
   { name: 'Singapore', country: 'Singapore', code: 'SG', lat: 1.3521, lon: 103.8198 },
+  { name: 'Bangkok', country: 'Thailand', code: 'TH', lat: 13.7563, lon: 100.5018 },
+  { name: 'Jakarta', country: 'Indonesia', code: 'ID', lat: -6.2088, lon: 106.8456 },
+  { name: 'Manila', country: 'Philippines', code: 'PH', lat: 14.5995, lon: 120.9842 },
+  { name: 'Kuala Lumpur', country: 'Malaysia', code: 'MY', lat: 3.139, lon: 101.6869 },
+  { name: 'Dubai', country: 'United Arab Emirates', code: 'AE', lat: 25.2048, lon: 55.2708 },
   { name: 'Cairo', country: 'Egypt', code: 'EG', lat: 30.0444, lon: 31.2357 },
   { name: 'Nairobi', country: 'Kenya', code: 'KE', lat: -1.2921, lon: 36.8219 },
+  { name: 'Lagos', country: 'Nigeria', code: 'NG', lat: 6.5244, lon: 3.3792 },
   { name: 'Johannesburg', country: 'South Africa', code: 'ZA', lat: -26.2041, lon: 28.0473 },
   { name: 'Cape Town', country: 'South Africa', code: 'ZA', lat: -33.9249, lon: 18.4241 },
+  { name: 'Casablanca', country: 'Morocco', code: 'MA', lat: 33.5731, lon: -7.5898 },
   { name: 'Istanbul', country: 'Turkey', code: 'TR', lat: 41.0082, lon: 28.9784 },
   { name: 'Stockholm', country: 'Sweden', code: 'SE', lat: 59.3293, lon: 18.0686 },
+  { name: 'Oslo', country: 'Norway', code: 'NO', lat: 59.9139, lon: 10.7522 },
+  { name: 'Copenhagen', country: 'Denmark', code: 'DK', lat: 55.6761, lon: 12.5683 },
+  { name: 'Helsinki', country: 'Finland', code: 'FI', lat: 60.1699, lon: 24.9384 },
   { name: 'Reykjavik', country: 'Iceland', code: 'IS', lat: 64.1466, lon: -21.9426 },
   { name: 'Mexico City', country: 'Mexico', code: 'MX', lat: 19.4326, lon: -99.1332 },
   { name: 'Zurich', country: 'Switzerland', code: 'CH', lat: 47.3769, lon: 8.5417 },
+  { name: 'Geneva', country: 'Switzerland', code: 'CH', lat: 46.2044, lon: 6.1432 },
   { name: 'Vienna', country: 'Austria', code: 'AT', lat: 48.2082, lon: 16.3738 },
   { name: 'Auckland', country: 'New Zealand', code: 'NZ', lat: -36.8485, lon: 174.7633 },
   { name: 'Kingston', country: 'Jamaica', code: 'JM', lat: 18.0179, lon: -76.8099 },
@@ -349,9 +399,9 @@ function inferCityName(lat: number, lon: number, state: string, countryCode: str
   if (cleanedState && cleanedState.length >= 2 && cleanedState.length <= 36) {
     return cleanedState;
   }
-  // Check proximity to major world cities (~1.2 deg radius)
+  // Check proximity to major world cities (~0.75 deg radius for accurate regional labeling)
   let closest: string | null = null;
-  let bestDistSq = 1.6 * 1.6;
+  let bestDistSq = 0.75 * 0.75;
   for (const mc of MAJOR_WORLD_CITIES) {
     const dLat = mc.lat - lat;
     const dLon = mc.lon - lon;
@@ -454,16 +504,56 @@ async function fetchWithFailover(pathAndQuery: string): Promise<{ data: RawRadio
 }
 
 /**
- * Fetches a controlled batch of geo-tagged stations (default limit=3000) from Radio Browser API
+ * Fetches a controlled batch of geo-tagged stations from Radio Browser API
  * with automatic failover across de1 -> at1 -> nl1 mirrors.
  */
-export async function fetchStationBatch(offset = 0, limit = 3000): Promise<{ stations: RadioStation[]; mirror: string }> {
+export async function fetchStationBatch(offset = 0, limit = 4000): Promise<{ stations: RadioStation[]; mirror: string; rawCount: number }> {
   const query = `/json/stations/search?has_geo_info=true&hidebroken=true&order=votes&reverse=true&offset=${offset}&limit=${limit}`;
   const { data, mirror } = await fetchWithFailover(query);
   return {
     stations: normalizeRawStations(data),
     mirror,
+    rawCount: data.length,
   };
+}
+
+/**
+ * Loads up to 20,000 geo-tagged global stations smoothly in 4,000-station chunks,
+ * yielding back to the browser event loop between chunks so mobile devices never stutter or freeze.
+ */
+export async function fetchStationsChunked(options: {
+  targetLimit?: number;
+  chunkSize?: number;
+  startOffset?: number;
+  onChunk?: (accumulated: RadioStation[], fetchedRaw: number, targetLimit: number, mirror: string) => void;
+}): Promise<{ stations: RadioStation[]; mirror: string; loadedRaw: number }> {
+  const targetLimit = options.targetLimit ?? 20000;
+  const chunkSize = options.chunkSize ?? 4000;
+  const startOffset = options.startOffset ?? 0;
+
+  let accumulated: RadioStation[] = [];
+  let lastMirror = RADIO_BROWSER_MIRRORS[0];
+  let fetchedRaw = 0;
+
+  for (let offset = startOffset; offset < startOffset + targetLimit; offset += chunkSize) {
+    const remaining = startOffset + targetLimit - offset;
+    const thisLimit = Math.min(chunkSize, remaining);
+    const { stations: batch, mirror, rawCount } = await fetchStationBatch(offset, thisLimit);
+    lastMirror = mirror;
+    fetchedRaw += rawCount;
+    accumulated = mergeStationLists(accumulated, batch);
+    options.onChunk?.(accumulated, Math.min(fetchedRaw, targetLimit), targetLimit, mirror);
+
+    // Stop early if the server has no more geo-tagged stations left
+    if (rawCount < thisLimit * 0.5) {
+      break;
+    }
+
+    // Yield briefly so UI frames, globe spin, and audio stay silky smooth on mobile
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 45));
+  }
+
+  return { stations: accumulated, mirror: lastMirror, loadedRaw: startOffset + fetchedRaw };
 }
 
 /**
@@ -507,11 +597,11 @@ export async function searchStationsOnline(term: string): Promise<RadioStation[]
 }
 
 /**
- * Clusters raw stations into compact city nodes using a lightweight spatial grid (~0.45° cell),
- * capping total rendered city nodes for smooth mobile GPU/RAM performance.
+ * Clusters raw stations into crisp city nodes using a tight ~0.18° (~18–20 km) spatial grid
+ * so major cities, islands, and distinct regional towns keep their own dots and full station lists.
  */
-export function clusterStationsIntoCities(stations: RadioStation[], maxCities = 1000): CityNode[] {
-  const cellSize = 0.45;
+export function clusterStationsIntoCities(stations: RadioStation[], maxCities = 3200): CityNode[] {
+  const cellSize = 0.18;
   const buckets = new Map<
     string,
     {

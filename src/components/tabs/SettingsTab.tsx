@@ -94,7 +94,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
           <SwitchRow
             title="Low-Data / Lite Globe Mode"
-            description="Uses 1024px Earth texture, 1x pixel ratio & 550 city cap for ultra-cool battery & low-RAM phones"
+            description="Uses 2048px Earth texture, 1.5x pixel ratio & 1,400 city cap for ultra-cool battery & low-RAM phones"
             checked={settings.liteGlobeMode}
             onToggle={() => onUpdateSettings({ liteGlobeMode: !settings.liteGlobeMode })}
           />
@@ -118,7 +118,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 ) : (
                   <RefreshCw className="w-3.5 h-3.5" />
                 )}
-                <span>Load +3,000</span>
+                <span>Load +5,000</span>
               </button>
 
               <button

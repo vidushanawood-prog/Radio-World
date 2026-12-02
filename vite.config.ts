@@ -48,7 +48,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -85,7 +85,7 @@ export default defineConfig(() => {
                 cacheName: 'radio-browser-api-cache',
                 networkTimeoutSeconds: 8,
                 expiration: {
-                  maxEntries: 20,
+                  maxEntries: 30,
                   maxAgeSeconds: 60 * 60 * 12,
                 },
                 cacheableResponse: {
@@ -119,6 +119,19 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/three')) return 'three-vendor';
+            if (id.includes('node_modules/world-atlas') || id.includes('node_modules/topojson-client')) {
+              return 'earth-atlas';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

@@ -2,8 +2,8 @@ import type { RadioStation } from '../types/radio';
 
 const DB_NAME = 'radio_world_cache_v1';
 const STORE_NAME = 'station_batches';
-const CACHE_KEY = 'global_stations';
-const LS_META_KEY = 'rw_cache_meta_v1';
+const CACHE_KEY = 'global_stations_v2';
+const LS_META_KEY = 'rw_cache_meta_v2';
 const CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 export interface CachedStationPayload {

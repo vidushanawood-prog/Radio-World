@@ -8,6 +8,7 @@ interface ExploreOverlayProps {
   isLocked: boolean;
   isLocating: boolean;
   isLoadingStations: boolean;
+  syncLabel?: string | null;
   onOpenCitySheet: () => void;
   onShare: () => void;
   onMyLocation: () => void;
@@ -39,6 +40,7 @@ export const ExploreOverlay: React.FC<ExploreOverlayProps> = ({
   isLocked,
   isLocating,
   isLoadingStations,
+  syncLabel,
   onOpenCitySheet,
   onShare,
   onMyLocation,
@@ -76,9 +78,9 @@ export const ExploreOverlay: React.FC<ExploreOverlayProps> = ({
           </h1>
         </div>
 
-        {isLoadingStations && (
-          <div className="pointer-events-none text-xs text-slate-300 bg-[#0b1320]/90 border border-white/10 rounded-lg px-2.5 py-1">
-            Loading stations…
+        {(isLoadingStations || syncLabel) && (
+          <div className="pointer-events-none text-xs font-mono tabular-nums text-slate-300 bg-[#0b1320]/90 border border-white/10 rounded-lg px-2.5 py-1">
+            {syncLabel || 'Loading stations…'}
           </div>
         )}
       </header>

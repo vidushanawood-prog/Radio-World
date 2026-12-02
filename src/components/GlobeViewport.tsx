@@ -2,7 +2,12 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } f
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createSatelliteEarthTextures, latLonToVector3, vector3ToLatLon } from '../three/earthTexture';
+import {
+  createCityGlowTexture,
+  createSatelliteEarthTextures,
+  latLonToVector3,
+  vector3ToLatLon,
+} from '../three/earthTexture';
 import { findNearestCity } from '../services/radioApi';
 import type { CityNode } from '../types/radio';
 
@@ -20,7 +25,9 @@ interface GlobeViewportProps {
 }
 
 const GLOBE_RADIUS = 1.0;
-const DEFAULT_CAMERA_DIST = 2.68;
+const MIN_CAMERA_DIST = 1.045; // Close-up low-orbit zoom right down to cities, islands & coastlines
+const MAX_CAMERA_DIST = 4.25;
+const DEFAULT_CAMERA_DIST = 2.55;
 
 // Reusable module-scoped math helpers (zero GC inside render loop)
 const _dummy = new THREE.Object3D();
@@ -66,7 +73,6 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
   isVisibleRef.current = isVisible;
   onCitySnapRef.current = onCitySnap;
 
-  // Imperative bridge refs into the mounted Three.js engine
   const engineRef = useRef<{
     requestRender: () => void;
     flyTo: (lat: number, lon: number, distance?: number) => void;
@@ -86,7 +92,6 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     []
   );
 
-  // Mount Three.js scene once
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -110,8 +115,11 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl || liteMode ? 1 : Math.min(window.devicePixelRatio, 1.75));
+    renderer.toneMappingExposure = 1.15;
+    // Sharp retina rendering capped cleanly at 2x (1x on software WebGL)
+    const getPixelRatio = (lite: boolean) =>
+      isSoftwareGl ? 1 : lite ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(getPixelRatio(liteMode));
     renderer.shadowMap.enabled = false;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -122,37 +130,37 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#050a12');
+    scene.background = new THREE.Color('#040810');
 
     // Subtle studio environment map for clean ocean specular highlights
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.35;
+    scene.environmentIntensity = 0.32;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    // Start centered on South Asia / Indian Ocean / Europe-Asia crossroads (near Sri Lanka)
-    latLonToVector3(14, 78, DEFAULT_CAMERA_DIST, camera.position);
+    // Tight near plane (0.004) enables smooth close-up zoom right down to islands & coastlines without clipping
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.004, 50);
+    latLonToVector3(10, 79, DEFAULT_CAMERA_DIST, camera.position);
     camera.lookAt(0, 0, 0);
 
-    // Balanced orbital 3-point lighting rig (warm sun key + cool space fill + rim)
-    const hemiLight = new THREE.HemisphereLight('#b8d8ff', '#162844', 1.15);
+    // Refined orbital 3-point lighting rig (crisp daylight clarity + deep ocean contrast)
+    const hemiLight = new THREE.HemisphereLight('#c8e2ff', '#10223d', 1.18);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight('#fff5e4', 1.65);
-    sunLight.position.set(4.5, 2.8, 3.8);
+    const sunLight = new THREE.DirectionalLight('#fff7eb', 1.78);
+    sunLight.position.set(4.2, 2.6, 3.6);
     scene.add(sunLight);
 
-    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.55);
-    rimLight.position.set(-4.0, -1.8, -3.5);
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.65);
+    rimLight.position.set(-4.0, -1.6, -3.4);
     scene.add(rimLight);
 
-    // Lightweight Starfield
-    const starCount = liteMode ? 280 : 620;
+    // Crisp Starfield
+    const starCount = liteMode ? 320 : 750;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      const r = 18 + Math.random() * 24;
+      const r = 16 + Math.random() * 20;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -162,31 +170,34 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
-      color: '#cbd5e1',
-      size: 0.085,
+      color: '#dce6f2',
+      size: 0.075,
       sizeAttenuation: true,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
       depthWrite: false,
     });
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
 
-    // Satellite Earth Sphere
+    // High-Detail Satellite Earth Sphere (smooth curvature even at close-up zoom!)
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    let earthTextures = createSatelliteEarthTextures(liteMode, maxAniso);
-    const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, liteMode ? 48 : 64, liteMode ? 36 : 48);
+    const maxTexSize = renderer.capabilities.maxTextureSize || 4096;
+    let earthTextures = createSatelliteEarthTextures(liteMode, maxAniso, maxTexSize);
+    const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, liteMode ? 64 : 96, liteMode ? 48 : 64);
     const earthMat = new THREE.MeshStandardMaterial({
       map: earthTextures.colorMap,
       roughnessMap: earthTextures.roughnessMap,
+      bumpMap: earthTextures.bumpMap,
+      bumpScale: 0.0085,
       roughness: 1.0,
-      metalness: 0.06,
+      metalness: 0.05,
     });
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
     scene.add(earthMesh);
 
-    // Atmospheric Fresnel Glow Shell (custom lightweight shader, 1 draw call)
-    const atmoGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.045, 48, 32);
+    // Refined Atmospheric Fresnel Rim Shader (sharp orbital horizon glow, zero post-processing lag)
+    const atmoGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.036, 64, 48);
     const atmoMat = new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vNormal;
@@ -202,9 +213,12 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         varying vec3 vNormal;
         varying vec3 vViewDir;
         void main() {
-          float fresnel = pow(1.0 - max(0.0, dot(vNormal, vViewDir)), 3.2);
-          vec3 col = mix(vec3(0.08, 0.56, 0.85), vec3(0.12, 0.82, 0.56), 0.25);
-          gl_FragColor = vec4(col, fresnel * 0.52);
+          float ndotv = max(0.0, dot(vNormal, vViewDir));
+          float fresnel = pow(1.0 - ndotv, 3.6);
+          vec3 outerBlue = vec3(0.11, 0.58, 0.96);
+          vec3 innerEmerald = vec3(0.09, 0.78, 0.56);
+          vec3 col = mix(outerBlue, innerEmerald, 0.22);
+          gl_FragColor = vec4(col, fresnel * 0.58);
         }
       `,
       transparent: true,
@@ -215,31 +229,32 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     const atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
     scene.add(atmoMesh);
 
-    // Active city selection ring flush on globe surface
-    const activeRingGeo = new THREE.RingGeometry(0.016, 0.025, 24);
+    // Active city selection ring flush on globe surface (scales cleanly with zoom altitude!)
+    const activeRingGeo = new THREE.RingGeometry(0.012, 0.0185, 28);
     const activeRingMat = new THREE.MeshBasicMaterial({
       color: '#4ade80',
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.95,
       depthWrite: false,
     });
     const activeRing = new THREE.Mesh(activeRingGeo, activeRingMat);
     activeRing.visible = false;
     scene.add(activeRing);
 
-    // InstancedMesh holders for glowing green city nodes (2 draw calls total for all cities!)
-    const dotGeo = new THREE.CircleGeometry(0.0085, 10);
+    // Instanced glowing green city dots (#10b981 / #22c55e) with smooth radial glow sprite halos
+    const glowTex = createCityGlowTexture();
+    const dotGeo = new THREE.CircleGeometry(0.0068, 12);
     const dotMat = new THREE.MeshBasicMaterial({
       color: '#ffffff',
       side: THREE.DoubleSide,
     });
 
-    const haloGeo = new THREE.CircleGeometry(0.019, 10);
+    const haloGeo = new THREE.PlaneGeometry(0.032, 0.032);
     const haloMat = new THREE.MeshBasicMaterial({
-      color: '#10b981',
+      map: glowTex,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.88,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -248,24 +263,30 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     let dotsInstanced: THREE.InstancedMesh | null = null;
     let halosInstanced: THREE.InstancedMesh | null = null;
     const cityNormalList: THREE.Vector3[] = [];
+    const cityBaseScaleList: number[] = [];
+    let lastZoomScaleBucket = -1;
 
-    // OrbitControls tuned for smooth mobile touch & desktop drag
+    // OrbitControls configured for smooth close-up zoom, pinch-to-zoom, wheel zoom & inertial damping
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
     controls.enableRotate = !isLockedRef.current;
-    controls.enableZoom = true;
-    controls.minDistance = 1.28;
-    controls.maxDistance = 4.4;
-    controls.rotateSpeed = 0.62;
-    controls.zoomSpeed = 0.85;
+    controls.enableZoom = !isLockedRef.current;
+    controls.minDistance = MIN_CAMERA_DIST;
+    controls.maxDistance = MAX_CAMERA_DIST;
+    controls.rotateSpeed = 0.6;
+    controls.zoomSpeed = 1.05;
     controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.085;
+    controls.dampingFactor = 0.075;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
     controls.target.set(0, 0, 0);
 
     // Smooth camera flight state
     let flightActive = false;
     let flightStartTime = 0;
-    const flightDurationMs = 950;
+    const flightDurationMs = 820;
     const flightStartDir = new THREE.Vector3();
     const flightEndDir = new THREE.Vector3();
     let flightStartDist = DEFAULT_CAMERA_DIST;
@@ -305,10 +326,68 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     }
 
     function updateSunRelativeToCamera() {
-      // Keep Earth brightly lit from the viewer's orbital vantage with gentle side-key depth
       _vecA.copy(camera.position).normalize();
-      _vecB.set(-_vecA.z, 0.45, _vecA.x).normalize();
-      sunLight.position.copy(_vecA).multiplyScalar(4.2).addScaledVector(_vecB, 1.8);
+      _vecB.set(-_vecA.z, 0.42, _vecA.x).normalize();
+      sunLight.position.copy(_vecA).multiplyScalar(4.2).addScaledVector(_vecB, 1.65);
+      rimLight.position.copy(_vecA).multiplyScalar(-3.2).addScaledVector(_vecB, -1.8);
+    }
+
+    function getAltitudeDotScale(camDist: number): number {
+      const alt = Math.max(0.03, camDist - GLOBE_RADIUS);
+      // Scales dots down gracefully on close-up zoom so adjacent cities separate crisply!
+      return THREE.MathUtils.clamp(Math.pow(alt / 1.55, 0.72), 0.12, 1.12);
+    }
+
+    function applyDotMatrices(camDist: number) {
+      const list = citiesRef.current;
+      const activeId = activeCityIdRef.current;
+      if (!dotsInstanced || !halosInstanced || list.length === 0) return;
+
+      const altScale = getAltitudeDotScale(camDist);
+      const surfaceOffset = Math.max(0.0007, 0.0028 * altScale);
+      let activeCityObj: CityNode | null = null;
+
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        const normal = cityNormalList[i];
+        if (!normal) continue;
+
+        const isSelected = c.id === activeId;
+        if (isSelected) activeCityObj = c;
+
+        const baseScale = cityBaseScaleList[i] || 1;
+        const scale = baseScale * altScale * (isSelected ? 1.42 : 1.0);
+
+        _quat.setFromUnitVectors(_up, normal);
+        _dummy.position.copy(normal).multiplyScalar(GLOBE_RADIUS + surfaceOffset);
+        _dummy.quaternion.copy(_quat);
+        _dummy.scale.setScalar(scale);
+        _dummy.updateMatrix();
+        dotsInstanced.setMatrixAt(i, _dummy.matrix);
+
+        _color.set(isSelected ? '#bbf7d0' : c.stationCount >= 10 ? '#22c55e' : '#10b981');
+        dotsInstanced.setColorAt(i, _color);
+
+        _dummy.position.copy(normal).multiplyScalar(GLOBE_RADIUS + surfaceOffset * 0.65);
+        _dummy.scale.setScalar(isSelected ? scale * 1.45 : scale);
+        _dummy.updateMatrix();
+        halosInstanced.setMatrixAt(i, _dummy.matrix);
+      }
+
+      dotsInstanced.instanceMatrix.needsUpdate = true;
+      if (dotsInstanced.instanceColor) dotsInstanced.instanceColor.needsUpdate = true;
+      halosInstanced.instanceMatrix.needsUpdate = true;
+
+      if (activeCityObj) {
+        latLonToVector3(activeCityObj.lat, activeCityObj.lon, GLOBE_RADIUS + surfaceOffset * 1.35, _vecA);
+        _vecB.copy(_vecA).normalize();
+        activeRing.position.copy(_vecA);
+        activeRing.quaternion.setFromUnitVectors(_up, _vecB);
+        activeRing.scale.setScalar(Math.max(0.16, altScale * 1.08));
+        activeRing.visible = true;
+      } else {
+        activeRing.visible = false;
+      }
     }
 
     function requestRender() {
@@ -327,10 +406,8 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         if (flightActive) {
           const elapsed = performance.now() - flightStartTime;
           const tRaw = Math.min(1, elapsed / flightDurationMs);
-          // Smooth cubic ease-out
           const t = 1 - Math.pow(1 - tRaw, 3);
 
-          // Spherical interpolation on direction vector
           _vecA.copy(flightStartDir).lerp(flightEndDir, t).normalize();
           const dist = THREE.MathUtils.lerp(flightStartDist, flightEndDist, t);
           camera.position.copy(_vecA).multiplyScalar(dist);
@@ -343,18 +420,26 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
             needsFollowUpFrame = true;
           }
         } else {
-          const prevLen = camera.position.x + camera.position.y * 2 + camera.position.z * 3;
+          const prevHash = camera.position.x + camera.position.y * 2 + camera.position.z * 3;
           controls.update();
-          const nextLen = camera.position.x + camera.position.y * 2 + camera.position.z * 3;
-          if (!isSoftwareGl && Math.abs(nextLen - prevLen) > 1e-5) {
+          const nextHash = camera.position.x + camera.position.y * 2 + camera.position.z * 3;
+          if (!isSoftwareGl && Math.abs(nextHash - prevHash) > 1e-6) {
             needsFollowUpFrame = true;
           }
         }
 
-        // Scale rotate speed gently with zoom level so close-up city picking feels effortless
+        // Smooth altitude-adaptive rotation & zoom sensitivity (silky exact panning at close-up zoom!)
         const camDist = camera.position.length();
-        const zoomFactor = THREE.MathUtils.clamp((camDist - 1.2) / 2.0, 0.22, 0.82);
-        controls.rotateSpeed = zoomFactor;
+        const alt = Math.max(0.03, camDist - GLOBE_RADIUS);
+        controls.rotateSpeed = THREE.MathUtils.clamp(alt * 0.44, 0.042, 0.72);
+        controls.zoomSpeed = THREE.MathUtils.clamp(0.55 + alt * 0.35, 0.55, 1.25);
+
+        // Quantized altitude bucket check so we only refresh instanced matrices when zoom changes noticeably
+        const zoomBucket = Math.round(Math.log(alt + 0.02) * 18);
+        if (zoomBucket !== lastZoomScaleBucket) {
+          lastZoomScaleBucket = zoomBucket;
+          applyDotMatrices(camDist);
+        }
 
         updateSunRelativeToCamera();
         renderer.render(scene, camera);
@@ -382,8 +467,9 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
       const { city, distanceDeg } = findNearestCity(lat, lon, list);
       if (!city) return;
 
-      const camDist = camera.position.length();
-      const maxSnapDeg = THREE.MathUtils.clamp((camDist - 1.15) * 4.8, 2.5, 11.5);
+      const alt = Math.max(0.03, camera.position.length() - GLOBE_RADIUS);
+      // Tighten snap radius proportionally when zoomed right down to islands/cities
+      const maxSnapDeg = THREE.MathUtils.clamp(alt * 5.2, 0.42, 8.5);
       if (distanceDeg <= maxSnapDeg && city.id !== lastSnappedId) {
         lastSnappedId = city.id;
         onCitySnapRef.current(city, 'drag');
@@ -399,56 +485,11 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         if (!flightActive && !isPointerDown) {
           detectCenterReticleCity();
         }
-      }, 110);
+      }, 105);
     }
 
     function updateActiveHighlight() {
-      const list = citiesRef.current;
-      const activeId = activeCityIdRef.current;
-      if (!dotsInstanced || !halosInstanced) return;
-
-      let activeCityObj: CityNode | null = null;
-      for (let i = 0; i < list.length; i++) {
-        const c = list[i];
-        const isSelected = c.id === activeId;
-        if (isSelected) activeCityObj = c;
-
-        const baseScale = THREE.MathUtils.clamp(0.75 + Math.log2(c.stationCount + 1) * 0.24, 0.85, 1.85);
-        const scale = isSelected ? baseScale * 1.48 : baseScale;
-
-        const normal = cityNormalList[i];
-        if (!normal) continue;
-
-        _quat.setFromUnitVectors(_up, normal);
-        _dummy.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.0045);
-        _dummy.quaternion.copy(_quat);
-        _dummy.scale.setScalar(scale);
-        _dummy.updateMatrix();
-        dotsInstanced.setMatrixAt(i, _dummy.matrix);
-
-        _color.set(isSelected ? '#bbf7d0' : c.stationCount >= 8 ? '#22c55e' : '#10b981');
-        dotsInstanced.setColorAt(i, _color);
-
-        _dummy.position.copy(normal).multiplyScalar(GLOBE_RADIUS + 0.003);
-        _dummy.scale.setScalar(isSelected ? scale * 1.35 : scale);
-        _dummy.updateMatrix();
-        halosInstanced.setMatrixAt(i, _dummy.matrix);
-      }
-
-      dotsInstanced.instanceMatrix.needsUpdate = true;
-      if (dotsInstanced.instanceColor) dotsInstanced.instanceColor.needsUpdate = true;
-      halosInstanced.instanceMatrix.needsUpdate = true;
-
-      if (activeCityObj) {
-        latLonToVector3(activeCityObj.lat, activeCityObj.lon, GLOBE_RADIUS + 0.006, _vecA);
-        _vecB.copy(_vecA).normalize();
-        activeRing.position.copy(_vecA);
-        activeRing.quaternion.setFromUnitVectors(_up, _vecB);
-        activeRing.visible = true;
-      } else {
-        activeRing.visible = false;
-      }
-
+      applyDotMatrices(camera.position.length());
       requestRender();
     }
 
@@ -464,6 +505,7 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         halosInstanced = null;
       }
       cityNormalList.length = 0;
+      cityBaseScaleList.length = 0;
 
       const list = citiesRef.current;
       if (list.length === 0) {
@@ -481,18 +523,26 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         const c = list[i];
         const normal = latLonToVector3(c.lat, c.lon, 1.0, new THREE.Vector3()).normalize();
         cityNormalList.push(normal);
+        const baseScale = THREE.MathUtils.clamp(0.72 + Math.log2(c.stationCount + 1) * 0.22, 0.8, 1.85);
+        cityBaseScaleList.push(baseScale);
       }
 
       scene.add(halosInstanced);
       scene.add(dotsInstanced);
-      updateActiveHighlight();
+      lastZoomScaleBucket = -1;
+      applyDotMatrices(camera.position.length());
+      requestRender();
     }
 
     function flyTo(lat: number, lon: number, targetDistance?: number) {
       flightStartDir.copy(camera.position).normalize();
       latLonToVector3(lat, lon, 1.0, flightEndDir).normalize();
       flightStartDist = camera.position.length();
-      flightEndDist = targetDistance ?? THREE.MathUtils.clamp(flightStartDist, 1.85, 2.45);
+      flightEndDist = THREE.MathUtils.clamp(
+        targetDistance ?? THREE.MathUtils.clamp(flightStartDist, 1.38, 2.25),
+        MIN_CAMERA_DIST,
+        MAX_CAMERA_DIST
+      );
       flightStartTime = performance.now();
       flightActive = true;
       requestRender();
@@ -523,9 +573,13 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     controls.addEventListener('change', onControlChange);
     controls.addEventListener('end', onControlEnd);
 
-    // Direct tap/click on a glowing city dot -> fly smoothly & tune!
+    // Tap & Double-Tap / Double-Click Zoom-On-City interaction
     let downX = 0;
     let downY = 0;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+
     const onPointerDown = (e: PointerEvent) => {
       downX = e.clientX;
       downY = e.clientY;
@@ -543,12 +597,38 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
       const earthHits = _raycaster.intersectObject(earthMesh, false);
       if (earthHits.length === 0) return;
 
+      const now = performance.now();
+      const isDoubleTap =
+        now - lastTapTime < 340 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36;
+      lastTapTime = now;
+      lastTapX = e.clientX;
+      lastTapY = e.clientY;
+
       const hitPoint = earthHits[0].point;
       const { lat, lon } = vector3ToLatLon(hitPoint);
+      const currentDist = camera.position.length();
+      const alt = Math.max(0.03, currentDist - GLOBE_RADIUS);
+      const pickRadiusDeg = THREE.MathUtils.clamp(alt * 5.8, 0.75, 9.0);
       const { city, distanceDeg } = findNearestCity(lat, lon, citiesRef.current);
-      if (city && distanceDeg < 9) {
+
+      if (isDoubleTap) {
+        // Double-tap / double-click zooms smoothly right down onto the city or coastline!
+        const nextDist = Math.max(MIN_CAMERA_DIST + 0.02, GLOBE_RADIUS + alt * 0.44);
+        if (city && distanceDeg <= pickRadiusDeg) {
+          lastSnappedId = city.id;
+          flyTo(city.lat, city.lon, nextDist);
+          onCitySnapRef.current(city, 'tap');
+        } else {
+          flyTo(lat, lon, nextDist);
+        }
+        return;
+      }
+
+      if (city && distanceDeg <= pickRadiusDeg) {
         lastSnappedId = city.id;
-        flyTo(city.lat, city.lon, Math.min(camera.position.length(), 2.2));
+        // Gently bring closer if currently far out, or preserve close-up zoom
+        const targetDist = currentDist > 2.15 ? 1.85 : currentDist;
+        flyTo(city.lat, city.lon, targetDist);
         onCitySnapRef.current(city, 'tap');
       }
     };
@@ -581,7 +661,6 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     });
     resizeObserver.observe(container);
 
-    // Expose live updaters to React effect hooks
     engineRef.current = {
       requestRender,
       flyTo,
@@ -592,21 +671,23 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
         controls.enableZoom = !locked;
       },
       updateEarthTexture: (lite: boolean) => {
-        renderer.setPixelRatio(isSoftwareGl || lite ? 1 : Math.min(window.devicePixelRatio, 1.75));
-        const nextTex = createSatelliteEarthTextures(lite, maxAniso);
+        renderer.setPixelRatio(getPixelRatio(lite));
+        const nextTex = createSatelliteEarthTextures(lite, maxAniso, maxTexSize);
         const oldColor = earthTextures.colorMap;
         const oldRough = earthTextures.roughnessMap;
+        const oldBump = earthTextures.bumpMap;
         earthTextures = nextTex;
         earthMat.map = nextTex.colorMap;
         earthMat.roughnessMap = nextTex.roughnessMap;
+        earthMat.bumpMap = nextTex.bumpMap;
         earthMat.needsUpdate = true;
         oldColor.dispose();
         oldRough.dispose();
+        oldBump.dispose();
         requestRender();
       },
     };
 
-    // Initial dots build & first render
     rebuildCityDots();
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -635,12 +716,14 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
       dotMat.dispose();
       haloGeo.dispose();
       haloMat.dispose();
+      glowTex.dispose();
       activeRingGeo.dispose();
       activeRingMat.dispose();
       earthGeo.dispose();
       earthMat.dispose();
       earthTextures.colorMap.dispose();
       earthTextures.roughnessMap.dispose();
+      earthTextures.bumpMap.dispose();
       atmoGeo.dispose();
       atmoMat.dispose();
       starGeo.dispose();
@@ -652,22 +735,18 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync city dots when cities list changes
   useEffect(() => {
     engineRef.current?.rebuildCityDots();
   }, [cities]);
 
-  // Sync active city highlight ring when selection changes
   useEffect(() => {
     engineRef.current?.updateActiveHighlight();
   }, [activeCity?.id]);
 
-  // Sync lock state
   useEffect(() => {
     engineRef.current?.updateLockState(isLocked);
   }, [isLocked]);
 
-  // Sync lite globe mode texture resolution dynamically without remounting WebGL
   const prevLiteRef = useRef(liteMode);
   useEffect(() => {
     if (prevLiteRef.current !== liteMode) {
@@ -676,7 +755,6 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
     }
   }, [liteMode]);
 
-  // Trigger clean repaint when returning to Explore tab
   useEffect(() => {
     if (isVisible) {
       engineRef.current?.requestRender();
@@ -684,11 +762,9 @@ export const GlobeViewport = forwardRef<GlobeHandle, GlobeViewportProps>(functio
   }, [isVisible]);
 
   return (
-    <div className="relative w-full h-full bg-[#050a12] overflow-hidden select-none">
-      {/* Isolated WebGL canvas mount */}
+    <div className="relative w-full h-full bg-[#040810] overflow-hidden select-none">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Graceful fallback if WebGL is unavailable */}
       {webglError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#060b14] px-6 text-center">
           <div className="w-20 h-20 rounded-full border border-emerald-500/30 bg-emerald-950/30 flex items-center justify-center mb-4">

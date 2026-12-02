@@ -17,6 +17,7 @@ import {
   FALLBACK_STATIONS,
   clusterStationsIntoCities,
   fetchStationBatch,
+  fetchStationsChunked,
   findNearestCity,
   mergeStationLists,
 } from './services/radioApi';
@@ -45,7 +46,8 @@ const SettingsTab = lazy(() =>
 
 const LS_FAVORITES_KEY = 'rw_favorites_v1';
 const LS_SETTINGS_KEY = 'rw_settings_v1';
-const INITIAL_BATCH_LIMIT = 3000;
+const INITIAL_BATCH_LIMIT = 20000;
+const CHUNK_SIZE = 4000;
 
 function loadInitialSettings(): AppSettings {
   try {
@@ -107,6 +109,7 @@ export default function App() {
   const [stations, setStations] = useState<RadioStation[]>([]);
   const [loadedOffset, setLoadedOffset] = useState<number>(INITIAL_BATCH_LIMIT);
   const [isLoadingStations, setIsLoadingStations] = useState<boolean>(true);
+  const [syncLabel, setSyncLabel] = useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
 
   const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
@@ -150,9 +153,9 @@ export default function App() {
     }, 2800);
   }, []);
 
-  // Cluster stations into GPU-safe compact city nodes
+  // Cluster stations into GPU-safe compact city nodes (tight 0.18° grid)
   const cities = useMemo(() => {
-    const cap = settings.liteGlobeMode ? 550 : 1050;
+    const cap = settings.liteGlobeMode ? 1400 : 3200;
     return clusterStationsIntoCities(stations, cap);
   }, [stations, settings.liteGlobeMode]);
 
@@ -292,7 +295,7 @@ export default function App() {
     [showToast]
   );
 
-  // Initial controlled station loading: IndexedDB cache first -> Radio Browser API failover batch
+  // Progressive chunked station loading (up to 20,000 geo-tagged stations) with IndexedDB cache
   const bootstrapStations = useCallback(async (forceRefresh = false) => {
     setIsLoadingStations(true);
     let cachedUsed = false;
@@ -305,20 +308,36 @@ export default function App() {
         cachedUsed = true;
         if (isCacheFresh(cached)) {
           setIsLoadingStations(false);
+          setSyncLabel(null);
           return;
         }
       }
     }
 
     try {
-      const { stations: fresh, mirror } = await fetchStationBatch(0, INITIAL_BATCH_LIMIT);
+      setSyncLabel('Syncing global stations…');
+      const { stations: fresh, mirror, loadedRaw } = await fetchStationsChunked({
+        targetLimit: INITIAL_BATCH_LIMIT,
+        chunkSize: CHUNK_SIZE,
+        startOffset: 0,
+        onChunk: (accumulated, fetchedRaw, target) => {
+          if (accumulated.length > 0) {
+            setStations(accumulated);
+            setIsLoadingStations(false);
+          }
+          if (fetchedRaw < target) {
+            setSyncLabel(`Syncing ${accumulated.length.toLocaleString()} stations…`);
+          }
+        },
+      });
+
       if (fresh.length > 0) {
         setStations(fresh);
-        setLoadedOffset(INITIAL_BATCH_LIMIT);
+        setLoadedOffset(loadedRaw || INITIAL_BATCH_LIMIT);
         void saveCachedStations({
           stations: fresh,
           timestamp: Date.now(),
-          loadedLimit: INITIAL_BATCH_LIMIT,
+          loadedLimit: loadedRaw || INITIAL_BATCH_LIMIT,
           mirrorUsed: mirror,
         });
       } else if (!cachedUsed) {
@@ -331,6 +350,7 @@ export default function App() {
       }
     } finally {
       setIsLoadingStations(false);
+      setSyncLabel(null);
     }
   }, [showToast]);
 
@@ -456,13 +476,13 @@ export default function App() {
         const { city } = findNearestCity(latitude, longitude, cities);
         if (city) {
           setActiveCity(city);
-          globeRef.current?.flyTo(city.lat, city.lon, 1.95);
+          globeRef.current?.flyTo(city.lat, city.lon, 1.45);
           if (city.stations[0]) {
             playStation(city.stations[0], city.stations, true);
           }
           showToast(`Tuned near you: ${city.name}, ${city.country}`);
         } else {
-          globeRef.current?.flyTo(latitude, longitude, 2.0);
+          globeRef.current?.flyTo(latitude, longitude, 1.48);
         }
       },
       () => {
@@ -491,7 +511,7 @@ export default function App() {
     if (!pick) return;
 
     setActiveCity(pick);
-    globeRef.current?.flyTo(pick.lat, pick.lon, 2.05);
+    globeRef.current?.flyTo(pick.lat, pick.lon, 1.58);
     const st = pick.stations[Math.floor(Math.random() * Math.min(3, pick.stations.length))] || pick.stations[0];
     if (st) {
       playStation(st, pick.stations, true);
@@ -530,15 +550,15 @@ export default function App() {
     });
   }, []);
 
-  // Load additional controlled batch (+3,000 stations on demand)
+  // Load additional controlled batch (+5,000 stations on demand beyond the 20,000 library)
   const handleLoadMoreStations = useCallback(async () => {
     setIsLoadingMore(true);
     try {
-      const { stations: nextBatch, mirror } = await fetchStationBatch(loadedOffset, 3000);
+      const { stations: nextBatch, mirror, rawCount } = await fetchStationBatch(loadedOffset, 5000);
       if (nextBatch.length > 0) {
         setStations((prev) => {
           const merged = mergeStationLists(prev, nextBatch);
-          const nextLimit = loadedOffset + 3000;
+          const nextLimit = loadedOffset + (rawCount || 5000);
           setLoadedOffset(nextLimit);
           void saveCachedStations({
             stations: merged,
@@ -566,13 +586,13 @@ export default function App() {
     await bootstrapStations(true);
   }, [bootstrapStations, showToast]);
 
-  // Fly to a specific city from Browse/Search
+  // Fly to a specific city from Browse/Search (close-up city altitude)
   const handleFlyToCity = useCallback(
     (city: CityNode) => {
       setActiveTab('explore');
       setActiveCity(city);
       setIsCitySheetOpen(false);
-      globeRef.current?.flyTo(city.lat, city.lon, 2.05);
+      globeRef.current?.flyTo(city.lat, city.lon, 1.52);
       if (city.stations[0]) {
         playStation(city.stations[0], city.stations, true);
       }
@@ -588,7 +608,7 @@ export default function App() {
       if (city) {
         setActiveCity(city);
       }
-      globeRef.current?.flyTo(station.lat, station.lon, 2.0);
+      globeRef.current?.flyTo(station.lat, station.lon, 1.48);
     },
     [cities]
   );
@@ -629,6 +649,7 @@ export default function App() {
             isLocked={isGlobeLocked}
             isLocating={isLocating}
             isLoadingStations={isLoadingStations}
+            syncLabel={syncLabel}
             onOpenCitySheet={() => setIsCitySheetOpen(true)}
             onShare={() => void handleShare()}
             onMyLocation={handleMyLocation}
