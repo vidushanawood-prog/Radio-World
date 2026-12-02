@@ -1,0 +1,6 @@
+{
+  "name": "Radio World",
+  "description": "Lightweight, zero-lag 3D global live radio explorer PWA. Spin the interactive satellite globe and tune into live radio stations from cities worldwide.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

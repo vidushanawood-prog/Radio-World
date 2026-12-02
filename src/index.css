@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #060b14;
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Custom subtle scrollbars for drawers & tabs */
+.rw-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+.rw-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.rw-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.rw-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+/* Audio equalizer bars — compositor transform only */
+@keyframes rw-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.rw-eq-bar-1 {
+  animation: rw-eq-bar 0.72s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.rw-eq-bar-2 {
+  animation: rw-eq-bar 0.54s ease-in-out 0.14s infinite;
+  transform-origin: bottom;
+}
+.rw-eq-bar-3 {
+  animation: rw-eq-bar 0.66s ease-in-out 0.26s infinite;
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-eq-bar-1,
+  .rw-eq-bar-2,
+  .rw-eq-bar-3 {
+    animation: none;
+    transform: scaleY(0.75);
+  }
+}
